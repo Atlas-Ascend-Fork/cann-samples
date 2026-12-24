@@ -44,6 +44,23 @@ def profiler():
         sys.modules.pop(spec.name, None)
 
 
+def test_non_utf8_command_logs_preserve_the_failed_step(
+    profiler, tmp_path, monkeypatch
+):
+    def fail(command, **kwargs):
+        kwargs["stdout"].buffer.write(b"phase \xff failed")
+        return profiler.subprocess.CompletedProcess(command, 17)
+
+    monkeypatch.setattr(profiler.subprocess, "run", fail)
+    (tmp_path / "gen_data.py").touch()
+    with pytest.raises(RuntimeError, match="Failed to generate input data") as error:
+        profiler.generate_input(tmp_path, 1, 1, 1)
+    assert r"phase \xff failed" in str(error.value)
+    with pytest.raises(RuntimeError, match=r"\[msprof\]") as error:
+        profiler.run_candidate_with_msprof(tmp_path, tmp_path / "matmul", 1, 1, 1)
+    assert r"phase \xff failed" in str(error.value)
+
+
 def write_csv(tmp_path, overrides=None, encoding="utf-8"):
     row = dict.fromkeys(COLUMNS, "1.25")
     row["aic_icache_miss_rate"] = "0.125"

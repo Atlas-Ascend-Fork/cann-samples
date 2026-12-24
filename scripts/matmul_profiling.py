@@ -315,7 +315,9 @@ def profile_with_msprof(
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     command = ["msprof", f"--output={output_dir}", f"./{executable_path.name}"]
     command.extend(str(argument) for argument in arguments)
-    with caller.tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as log_file:
+    with caller.tempfile.TemporaryFile(
+        mode="w+t", encoding="utf-8", errors="backslashreplace"
+    ) as log_file:
         result = caller.subprocess.run(
             command,
             cwd=script_dir,
@@ -1046,7 +1048,7 @@ class ProfileRuntime:
 
     def _generate_input(self, script_path, arguments, description):
         with self.caller.tempfile.TemporaryFile(
-            mode="w+t", encoding="utf-8"
+            mode="w+t", encoding="utf-8", errors="backslashreplace"
         ) as log_file:
             result = self.caller.subprocess.run(
                 [
