@@ -197,6 +197,8 @@ def verify_result(group_m_list: np.ndarray, m: int, n: int, max_detail_rows: int
     point_error_mask = (rel_err_candidate > POINT_ERROR_TOL) | non_finite_mask[candidate_idx]
     ratio_error_mask = (abs_err_candidate > RATIO_POINT_ERROR_TOL) | non_finite_mask[candidate_idx]
     mismatch_idx = candidate_idx[ratio_error_mask]
+    detail_mask = point_error_mask | ratio_error_mask
+    detail_idx = candidate_idx[detail_mask]
 
     point_error_count = int(point_error_mask.sum())
     mismatch_count = int(mismatch_idx.size)
@@ -218,8 +220,7 @@ def verify_result(group_m_list: np.ndarray, m: int, n: int, max_detail_rows: int
         f"ratio_error_count={mismatch_count}, ratio_point_error_tol={RATIO_POINT_ERROR_TOL}, "
         f"mismatch_ratio={mismatch_ratio:.6%}, error_ratio_tol={ERROR_RATIO_TOL:.6%}"
     )
-    point_error_idx = candidate_idx[point_error_mask]
-    point_error_ranges = render_index_ranges(compress_indices(point_error_idx))
+    point_error_ranges = render_index_ranges(compress_indices(candidate_idx[point_error_mask]))
     print("point_error_flat_indices(compressed_ranges):")
     print(point_error_ranges)
 
@@ -227,23 +228,23 @@ def verify_result(group_m_list: np.ndarray, m: int, n: int, max_detail_rows: int
     print("mismatch_flat_indices(compressed_ranges):")
     print(range_text)
 
-    mismatch_output_u16 = output[mismatch_idx]
-    mismatch_golden_u16 = golden[mismatch_idx]
+    mismatch_output_u16 = output[detail_idx]
+    mismatch_golden_u16 = golden[detail_idx]
     mismatch_output_fp32 = bf16_u16_to_fp32(mismatch_output_u16)
     mismatch_golden_fp32 = bf16_u16_to_fp32(mismatch_golden_u16)
 
-    abs_err = np.abs(mismatch_output_fp32 - mismatch_golden_fp32)
-    denom = np.maximum(np.abs(mismatch_golden_fp32), 1e-12)
-    rel_err = abs_err / denom
+    # 明细复用超限判定所用的误差数组：golden 为 0 时 rel_err_candidate 为 inf，保证明细与判定一致。
+    abs_err = abs_err_candidate[detail_mask]
+    rel_err = rel_err_candidate[detail_mask]
 
     if max_detail_rows == -1:
-        show_count = mismatch_count
+        show_count = int(detail_idx.size)
     else:
-        show_count = min(mismatch_count, max_detail_rows)
+        show_count = min(int(detail_idx.size), max_detail_rows)
 
     detail_rows: List[List[str]] = []
     for i in range(show_count):
-        flat_idx = int(mismatch_idx[i])
+        flat_idx = int(detail_idx[i])
         row = flat_idx // n
         col = flat_idx % n
         detail_rows.append(
@@ -275,9 +276,9 @@ def verify_result(group_m_list: np.ndarray, m: int, n: int, max_detail_rows: int
     ]
     print("mismatch_details:")
     print(render_table(headers, detail_rows))
-    if show_count < mismatch_count:
+    if show_count < detail_idx.size:
         print(
-            f"detail rows truncated: showing {show_count}/{mismatch_count}. "
+            f"detail rows truncated: showing {show_count}/{detail_idx.size}. "
             "Use --max-detail-rows -1 to print all."
         )
     return False
