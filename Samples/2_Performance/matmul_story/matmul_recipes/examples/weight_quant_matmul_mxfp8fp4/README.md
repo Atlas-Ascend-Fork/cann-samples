@@ -92,5 +92,6 @@ python3 gen_data.py 256 1024 256
 
 ```bash
 ./weight_quant_matmul_mxfp8fp4 256 1024 256
+python3 gen_data.py 384 2048 1024
 ./weight_quant_matmul_mxfp8fp4_swat_4_buffer 384 2048 1024
 ```
