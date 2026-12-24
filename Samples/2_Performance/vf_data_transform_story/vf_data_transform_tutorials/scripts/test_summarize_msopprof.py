@@ -26,7 +26,9 @@ class TestProfileDurationValidation(unittest.TestCase):
             root = Path(directory) / "profile results"
             if not missing:
                 root.mkdir()
-            reports = {f"{name}/{CSV_SUFFIX}": content for name, content in profiles.items()}
+            reports = {
+                f"{name}/{CSV_SUFFIX}": content for name, content in profiles.items()
+            }
             reports.update(extra_profiles or {})
             for name, content in reports.items():
                 path = root / name
@@ -91,6 +93,14 @@ class TestProfileDurationValidation(unittest.TestCase):
                     f"stage\truns_us\tmedian_us\n0_baseline\t{runs}\t{median}\n",
                 )
 
+    def test_quoted_and_empty_fields_in_well_formed_report(self):
+        result = self.run_summary(
+            {"0_baseline/run1": 'Task Name,Task Duration(us),Notes\n"op,stage",17,\n'},
+            bom=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0_baseline\t17.000000\t17.000000\n", result.stdout)
+
     def test_incomplete_run_fails_even_when_other_runs_have_reports(self):
         result = self.run_summary(
             {
@@ -116,8 +126,24 @@ class TestProfileDurationValidation(unittest.TestCase):
         self.assertIn("run1", result.stderr)
         self.assertNotIn("0_baseline\t", result.stdout)
 
+    def test_schema_errors_include_csv_line_number(self):
+        cases = [
+            ("Task Duration(us),Task Duration(us)\n17,61\n", 1),
+            ("Task Duration(us)\n17,unused\n", 2),
+            ("Task Duration(us),Task Name\n\n17\n", 3),
+        ]
+        for content, line_number in cases:
+            with self.subTest(content=content):
+                result = self.run_summary({"0_baseline/run1": content})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"OpBasicInfo.csv:{line_number}", result.stderr)
+                self.assertNotIn("0_baseline\t", result.stdout)
+
     def test_existing_invalid_schema_and_missing_data_controls(self):
         contents = [
+            "Task Duration(us),Task Duration(us)\n17,61\n",
+            "Task Duration(us)\n17,unused\n",
+            "Task Duration(us),Task Name\n17\n",
             "Other column\n1\n",
             "Task Duration(us)\n",
             "Task Duration(us)\n1\n2\n",

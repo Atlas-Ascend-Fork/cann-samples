@@ -18,12 +18,26 @@ from pathlib import Path
 
 def parse_duration(csv_path: Path) -> float:
     with csv_path.open(newline="", encoding="utf-8-sig") as csv_file:
-        rows = list(csv.DictReader(csv_file))
-    if len(rows) != 1 or "Task Duration(us)" not in rows[0]:
-        raise ValueError(f"unexpected OpBasicInfo schema: {csv_path}")
-    duration = float(rows[0]["Task Duration(us)"])
+        reader = csv.DictReader(csv_file)
+        fields = reader.fieldnames or []
+        if fields.count("Task Duration(us)") != 1:
+            raise ValueError(
+                f"expected exactly one Task Duration(us) column: {csv_path}:{reader.line_num or 1}"
+            )
+        row = next(reader, None)
+        if row is None:
+            raise ValueError(f"missing OpBasicInfo data row: {csv_path}")
+        if None in row or None in row.values():
+            raise ValueError(
+                f"OpBasicInfo row width does not match header: {csv_path}:{reader.line_num}"
+            )
+        if next(reader, None) is not None:
+            raise ValueError(f"unexpected extra OpBasicInfo row: {csv_path}:{reader.line_num}")
+    duration = float(row["Task Duration(us)"])
     if not math.isfinite(duration) or duration < 0:
-        raise ValueError(f"invalid Task Duration(us) in {csv_path}: expected a finite, non-negative value")
+        raise ValueError(
+            f"invalid Task Duration(us) in {csv_path}: expected a finite, non-negative value"
+        )
     return duration
 
 
@@ -34,7 +48,9 @@ def main() -> int:
 
     found = False
     print("stage\truns_us\tmedian_us")
-    for stage_dir in sorted(path for path in args.profile_dir.iterdir() if path.is_dir()):
+    for stage_dir in sorted(
+        path for path in args.profile_dir.iterdir() if path.is_dir()
+    ):
         durations = []
         for run_dir in sorted(path for path in stage_dir.glob("run*") if path.is_dir()):
             reports = list(run_dir.glob("OPPROF_*/OpBasicInfo.csv"))
