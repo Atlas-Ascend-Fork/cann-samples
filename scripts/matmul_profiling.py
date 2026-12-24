@@ -210,11 +210,13 @@ def build_ascii_table(
 
 
 def parse_positive_uint64(arg: str, name: str) -> int:
-    if not arg.isdigit():
+    if not arg.isascii() or not arg.isdigit():
         raise ValueError(f"{name} must be a positive integer")
     value = int(arg)
     if value <= 0:
         raise ValueError(f"{name} must be greater than 0")
+    if value > (1 << 64) - 1:
+        raise ValueError(f"{name} must not exceed UINT64_MAX")
     return value
 
 
