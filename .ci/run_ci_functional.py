@@ -300,6 +300,16 @@ def run_sample(sample: dict[str, Any], artifact_root: Path | None) -> dict[str, 
     }
 
 
+def write_summary(
+    path: Path, manifest: str, results: list[dict[str, Any]]
+) -> None:
+    path.write_text(
+        json.dumps({"manifest": manifest, "results": results}, indent=2, ensure_ascii=False)
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Run manifest-driven CI functional tests."
@@ -329,10 +339,6 @@ def main() -> int:
         print(f"Cannot read manifest {manifest_path}: {exc}", file=sys.stderr)
         return 2
 
-    artifact_root = REPO_ROOT / args.artifacts_dir if args.artifacts_dir else None
-    if artifact_root is not None:
-        artifact_root.mkdir(parents=True, exist_ok=True)
-
     sample_ids = set(args.sample) if args.sample else None
     try:
         samples = select_samples(manifest, sample_ids)
@@ -342,6 +348,14 @@ def main() -> int:
     if not samples:
         print("No samples selected.", file=sys.stderr)
         return 2
+
+    artifact_root = REPO_ROOT / args.artifacts_dir if args.artifacts_dir else None
+    if artifact_root is not None:
+        try:
+            artifact_root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            print(f"Cannot create artifacts directory {artifact_root}: {exc}", file=sys.stderr)
+            return 2
 
     summary: list[dict[str, Any]] = []
     failed = 0
@@ -356,15 +370,11 @@ def main() -> int:
 
     if artifact_root is not None:
         summary_path = artifact_root / "summary.json"
-        summary_path.write_text(
-            json.dumps(
-                {"manifest": args.manifest, "results": summary},
-                indent=2,
-                ensure_ascii=False,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        try:
+            write_summary(summary_path, args.manifest, summary)
+        except OSError as exc:
+            print(f"Cannot write summary {summary_path}: {exc}", file=sys.stderr)
+            return 2
 
     print(
         f"Summary: {len(samples) - failed} passed, {failed} failed, {len(samples)} total"
