@@ -52,7 +52,7 @@ This sample implements the Add operator using the C_API interface. It is based o
 
   - Mask Control in Vector Computation
 
-    In vector computation instructions, mask controls which channels of the vector register participate in computation. This sample uses the asc_update_mask_b32 function to set a 32-bit vector mask, controlling the validity of each channel in the 256-bit vector register.
+    The sample calls `asc_update_mask_b32(data_len)` to select the active 32-bit float lanes for addition. Each iteration processes up to `asc_get_vf_len() / sizeof(float)` lanes.
 
   - Invocation Implementation
     Use the kernel invocation operator <<<>>> to call the kernel function.
