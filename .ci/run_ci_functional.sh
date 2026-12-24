@@ -21,6 +21,11 @@ cd "${PROJECT_ROOT}"
 MANIFEST_PATH="${MANIFEST_PATH:-tests/ci_functional_test.yaml}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-test_artifacts/ci_functional}"
 
+# Show the runner's help without building or cleaning sample artifacts.
+if [[ $# -eq 1 && ( "$1" == "-h" || "$1" == "--help" ) ]]; then
+    exec python3 .ci/run_ci_functional.py "$1"
+fi
+
 bash .ci/build.sh "${NPU_ARCH:-dav-3510}"
 
 python3 .ci/run_ci_functional.py \
