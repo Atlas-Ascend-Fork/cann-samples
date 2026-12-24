@@ -29,6 +29,10 @@ POINT_ERROR_PRINT_LIMIT = 20
 
 
 def load_bf16_tensor(path, m, n):
+    expected_bytes = m * n * np.dtype(np.uint16).itemsize
+    actual_bytes = os.path.getsize(path)
+    if actual_bytes != expected_bytes:
+        raise ValueError(f"{path}: expected {expected_bytes} bytes, got {actual_bytes}")
     raw = np.fromfile(path, dtype=np.uint16)
     if raw.size != m * n:
         raise ValueError(f"{path}: expected {m * n} elements, got {raw.size}")
