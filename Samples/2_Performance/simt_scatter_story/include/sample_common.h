@@ -22,6 +22,7 @@
 #include <vector>
 #include <libgen.h>
 #include <linux/limits.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "acl/acl.h"
@@ -82,23 +83,45 @@ inline std::string GetExeDir()
 template <typename T>
 inline void ReadBin(const std::string& filename, std::vector<T>& data)
 {
+    struct stat fileStat;
+    if (stat(filename.c_str(), &fileStat) != 0 || !S_ISREG(fileStat.st_mode)) {
+        throw std::runtime_error("Not a regular file: " + filename);
+    }
     std::ifstream file(filename, std::ios::binary);
-    if (!file.is_open()) {
+    if (!file) {
         throw std::runtime_error("Can not open file: " + filename);
     }
     file.seekg(0, std::ios::end);
-    std::streampos fileSize = file.tellg();
+    std::streamoff fileSize = file.tellg();
+    if (file.fail() || fileSize < 0) {
+        throw std::runtime_error("Can not get file size: " + filename);
+    }
+    const size_t byteSize = static_cast<size_t>(fileSize);
+    if (byteSize % sizeof(T) != 0) {
+        throw std::runtime_error("File size is not a multiple of element size: " + filename);
+    }
     file.seekg(0, std::ios::beg);
-    size_t elemNum = static_cast<size_t>(fileSize) / sizeof(T);
-    data.resize(elemNum);
-    if (elemNum > 0) {
-        file.read(reinterpret_cast<char*>(data.data()), elemNum * sizeof(T));
+    if (file.fail()) {
+        throw std::runtime_error("Can not seek file: " + filename);
+    }
+    data.assign(byteSize / sizeof(T), T{});
+    if (data.empty()) {
+        return;
+    }
+    file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(byteSize));
+    if (file.fail()) {
+        data.clear();
+        throw std::runtime_error("Failed to read file data: " + filename);
+    }
+    if (file.gcount() != static_cast<std::streamsize>(byteSize)) {
+        data.clear();
+        throw std::runtime_error("Incomplete file read: " + filename);
     }
 }
 
 inline int InitAcl(int32_t deviceId, aclrtStream* stream)
 {
-    auto ret = aclInit(nullptr);
+    aclError ret = aclInit(nullptr);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclInit failed. ERROR: %d\n", ret); return ret);
     ret = aclrtSetDevice(deviceId);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtSetDevice failed. ERROR: %d\n", ret); return ret);

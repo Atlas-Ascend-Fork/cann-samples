@@ -18,6 +18,7 @@
 #include <initializer_list>
 #include <vector>
 #include <cstdint> 
+#include <sys/stat.h>
 
 #define CHECK_ACL(x) do { \
     aclError err = (x); \
@@ -65,6 +66,12 @@ const static int64_t MAX_BUFFER_NUM = 8;
 template <typename T>
 bool GetDataFromBin(const std::string &fileName, std::vector<T> &data)
 {
+    struct stat fileStat;
+    if (stat(fileName.c_str(), &fileStat) != 0 || !S_ISREG(fileStat.st_mode)) {
+        std::cerr << "Error: Not a regular file: " << fileName << std::endl;
+        return false;
+    }
+
     std::ifstream file(fileName, std::ios::binary);
 
     if (!file.is_open()) {
@@ -75,8 +82,23 @@ bool GetDataFromBin(const std::string &fileName, std::vector<T> &data)
     data.clear();
 
     file.seekg(0, std::ios::end);
-    std::streampos fileSize = file.tellg();
+    std::streamoff fileSize = file.tellg();
+    if (!file || fileSize < 0) {
+        std::cerr << "Error: Cannot get file size: " << fileName << std::endl;
+        return false;
+    }
+
+    if (static_cast<size_t>(fileSize) % sizeof(T) != 0) {
+        std::cerr << "Error: File size (" << fileSize << " bytes) is not a multiple of element size ("
+                  << sizeof(T) << " bytes): " << fileName << std::endl;
+        return false;
+    }
+
     file.seekg(0, std::ios::beg);
+    if (!file) {
+        std::cerr << "Error: Cannot seek file: " << fileName << std::endl;
+        return false;
+    }
 
     if (fileSize == 0) {
         std::cerr << "Warning: File is empty" << std::endl;
@@ -84,28 +106,14 @@ bool GetDataFromBin(const std::string &fileName, std::vector<T> &data)
         return false;
     }
 
-    size_t numElements = fileSize / sizeof(T);
-    size_t remainder = fileSize % sizeof(T);
+    size_t numElements = static_cast<size_t>(fileSize) / sizeof(T);
+    data.resize(numElements);
 
-    if (remainder != 0) {
-        std::cerr << "Warning: File size (" << fileSize << " bytes) is not a multiple of element size (" << sizeof(T)
-                  << " bytes)" << std::endl;
-        std::cerr << "Ignoring last " << remainder << " bytes of incomplete data" << std::endl;
-    }
-
-    if (numElements > 0) {
-        data.resize(numElements);
-
-        file.read(reinterpret_cast<char *>(data.data()), numElements * sizeof(T));
-
-        std::streamsize bytesRead = file.gcount();
-        if (bytesRead != static_cast<std::streamsize>(numElements * sizeof(T))) {
-            std::cerr << "Warning: Actual bytes read (" << bytesRead << ") does not match expected ("
-                      << numElements * sizeof(T) << ")" << std::endl;
-
-            size_t actualElements = bytesRead / sizeof(T);
-            data.resize(actualElements);
-        }
+    file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(fileSize));
+    if (!file || file.gcount() != static_cast<std::streamsize>(fileSize)) {
+        std::cerr << "Error: Failed to read file: " << fileName << std::endl;
+        data.clear();
+        return false;
     }
 
     file.close();

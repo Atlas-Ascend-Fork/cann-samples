@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <limits.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <fstream>
 #include <iostream>
@@ -60,17 +61,32 @@ using LaunchKernelFunc = void (*)(uint32_t blocks, aclrtStream stream, XType* x,
 template <typename T>
 inline void ReadBin(const std::string& filename, std::vector<T>& data)
 {
+    struct stat fileStat;
+    if (stat(filename.c_str(), &fileStat) != 0 || !S_ISREG(fileStat.st_mode)) {
+        throw std::runtime_error("Not a regular file: " + filename);
+    }
     std::ifstream file(filename, std::ios::binary);
     if (!file.is_open()) {
         throw std::runtime_error("Can not open file: " + filename);
     }
     file.seekg(0, std::ios::end);
-    std::streampos fileSize = file.tellg();
+    const std::streamoff fileSize = file.tellg();
+    if (!file || fileSize < 0 || static_cast<size_t>(fileSize) % sizeof(T) != 0) {
+        throw std::runtime_error("Invalid file size: " + filename);
+    }
     file.seekg(0, std::ios::beg);
-    size_t elemNum = static_cast<size_t>(fileSize) / sizeof(T);
+    if (!file) {
+        throw std::runtime_error("Can not seek file: " + filename);
+    }
+    const size_t elemNum = static_cast<size_t>(fileSize) / sizeof(T);
     data.resize(elemNum);
-    if (elemNum > 0) {
-        file.read(reinterpret_cast<char*>(data.data()), elemNum * sizeof(T));
+    if (elemNum == 0) {
+        return;
+    }
+    file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(fileSize));
+    if (file.fail() || file.gcount() != static_cast<std::streamsize>(fileSize)) {
+        data.clear();
+        throw std::runtime_error("Can not read file: " + filename);
     }
 }
 

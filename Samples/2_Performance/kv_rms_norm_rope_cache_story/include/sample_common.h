@@ -24,6 +24,7 @@
 #include <vector>
 #include <libgen.h>
 #include <linux/limits.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "acl/acl.h"
@@ -92,17 +93,37 @@ inline std::string GetExeDir()
 template <typename T>
 inline void ReadBin(const std::string &filename, std::vector<T> &data)
 {
+    struct stat fileStat;
+    if (stat(filename.c_str(), &fileStat) != 0) {
+        throw std::runtime_error("Not a regular file: " + filename);
+    }
+    if (!S_ISREG(fileStat.st_mode)) {
+        throw std::runtime_error("Not a regular file: " + filename);
+    }
     std::ifstream file(filename, std::ios::binary);
     if (!file.is_open()) {
         throw std::runtime_error("Can not open file: " + filename);
     }
     file.seekg(0, std::ios::end);
-    std::streampos fileSize = file.tellg();
+    std::streamoff fileSize = file.tellg();
+    if (!file || fileSize < 0) {
+        throw std::runtime_error("Can not get file size: " + filename);
+    }
+    if (static_cast<size_t>(fileSize) % sizeof(T) != 0) {
+        throw std::runtime_error("File size is not a multiple of element size: " + filename);
+    }
     file.seekg(0, std::ios::beg);
+    if (!file) {
+        throw std::runtime_error("Can not seek file: " + filename);
+    }
     size_t elemNum = static_cast<size_t>(fileSize) / sizeof(T);
     data.resize(elemNum);
     if (elemNum > 0) {
-        file.read(reinterpret_cast<char *>(data.data()), elemNum * sizeof(T));
+        file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(fileSize));
+        if (!file || file.gcount() != static_cast<std::streamsize>(fileSize)) {
+            data.clear();
+            throw std::runtime_error("Can not read file: " + filename);
+        }
     }
 }
 
