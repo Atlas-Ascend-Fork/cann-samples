@@ -7,6 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 """Run the real manifest runner with small host-side commands."""
 
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -210,4 +211,31 @@ def test_pass_criteria_requires_an_acceptance_condition(tmp_path, criteria):
     assert (
         "pass_criteria must contain at least one acceptance condition" in result.stdout
     )
+    assert not marker.exists()
+
+
+def test_duplicate_criteria_key_is_not_silently_overwritten(tmp_path):
+    manifest = tmp_path / "manifest.yaml"
+    marker = tmp_path / "step_ran"
+    command = [
+        sys.executable,
+        "-c",
+        "from pathlib import Path; import sys; Path(sys.argv[1]).touch()",
+        str(marker),
+    ]
+    manifest.write_text(
+        "samples:\n"
+        "  - id: duplicate_key\n"
+        "    steps:\n"
+        "      - name: emit\n"
+        "        cwd: .\n"
+        f"        cmd: {json.dumps(command)}\n"
+        "    pass_criteria:\n"
+        "      exit_code: 7\n"
+        "      exit_code: 0\n",
+        encoding="utf-8",
+    )
+    result = run_manifest(manifest)
+    assert result.returncode == 2
+    assert "duplicate manifest key 'exit_code'" in result.stderr
     assert not marker.exists()

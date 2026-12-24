@@ -41,9 +41,29 @@ class CommandResult:
     stderr: str
 
 
+class _ManifestLoader(yaml.SafeLoader):
+    def compose_mapping_node(self, anchor):
+        node = super().compose_mapping_node(anchor)
+        # Check explicit keys before PyYAML expands merge keys (<<).
+        seen = set()
+        for key, _ in node.value:
+            if not isinstance(key, yaml.ScalarNode) or key.tag != self.DEFAULT_SCALAR_TAG:
+                continue
+            if key.value in seen:
+                raise ValueError(
+                    f"duplicate manifest key {key.value!r} at line {key.start_mark.line + 1}"
+                )
+            seen.add(key.value)
+        return node
+
+
 def load_manifest(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as f:
-        data = yaml.safe_load(f)
+        loader = _ManifestLoader(f)
+        try:
+            data = loader.get_single_data()
+        finally:
+            loader.dispose()
     if not isinstance(data, dict):
         raise ValueError("Manifest root must be a mapping.")
     return data
