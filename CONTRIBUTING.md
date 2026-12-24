@@ -47,6 +47,7 @@
 - `0_Introduction`：介绍基础知识，建立基本概念，补全从入门到精通过程中的知识空缺。
 - `1_Features`：介绍关键特性，解耦大模型底层算子能力，包括公共优化技巧和关键芯片特性。
 - `2_Performance`：面向典型性能问题，展示专题化优化方法、演进过程和设计取舍。
+- `3_Utilities`：面向 CANN 算子开发、调试与分析流程的工具类样例，借助仿真、Profiling 与辅助工具定位问题、理解性能瓶颈并指导优化，例如 `simulation-based-vf-profiling`。
 
 跨多个主题的改动应拆分为独立 PR。不要在同一个 PR 中混合提交新样例、重构和大规模文档调整。
 
@@ -109,7 +110,8 @@ cann-samples/
 ├── Samples/
 │   ├── 0_Introduction/     # 基础知识与入门样例
 │   ├── 1_Features/         # 关键特性与能力演示样例
-│   └── 2_Performance/      # 性能专题与优化演进样例
+│   ├── 2_Performance/      # 性能专题与优化演进样例
+│   └── 3_Utilities/        # 工具类与性能分析样例
 ├── cmake/                  # 工具链与公共 CMake 配置
 ├── .ci/                    # CI 相关脚本
 ├── .gitcode/               # Issue / PR 模板
