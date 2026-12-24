@@ -29,6 +29,7 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E make_directory ${HISTOGRAM_DATA_DIR}/input
     COMMAND ${CMAKE_COMMAND} -E make_directory ${HISTOGRAM_DATA_DIR}/output
     COMMAND env -u LD_LIBRARY_PATH python3 ${CMAKE_CURRENT_BINARY_DIR}/gen_data.py --output ${HISTOGRAM_DATA_DIR}
+    DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/gen_data.py"
     COMMENT "Generating histogram test data"
 )
 add_custom_target(histogram_test_data DEPENDS
