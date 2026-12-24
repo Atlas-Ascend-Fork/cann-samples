@@ -22,6 +22,7 @@
 #include <vector>
 #include <libgen.h>
 #include <linux/limits.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "acl/acl.h"
@@ -84,14 +85,29 @@ inline std::string FindScript(const std::string& exeDir, const std::string& name
 
 inline void ReadExactFile(const std::string& path, void* data, size_t bytes)
 {
+    struct stat fileStat {};
+    if (stat(path.c_str(), &fileStat) != 0)
+        throw std::runtime_error("cannot stat " + path);
+    if (!S_ISREG(fileStat.st_mode))
+        throw std::runtime_error("not a regular file: " + path);
+    if (bytes > static_cast<size_t>(std::numeric_limits<std::streamsize>::max()))
+        throw std::runtime_error("requested size exceeds streamsize limit: " + path);
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file.is_open())
         throw std::runtime_error("cannot open " + path);
-    if (static_cast<uint64_t>(file.tellg()) != bytes)
+    const std::streamoff rawSize = file.tellg();
+    if (file.fail() || rawSize < 0 || static_cast<uint64_t>(rawSize) != bytes)
         throw std::runtime_error("unexpected size: " + path);
     file.seekg(0, std::ios::beg);
-    if (bytes != 0 && !file.read(reinterpret_cast<char*>(data), bytes))
-        throw std::runtime_error("cannot read " + path);
+    if (file.fail())
+        throw std::runtime_error("cannot seek " + path);
+    if (bytes != 0) {
+        if (data == nullptr)
+            throw std::invalid_argument("null output buffer for " + path);
+        file.read(reinterpret_cast<char*>(data), static_cast<std::streamsize>(bytes));
+        if (!file || file.gcount() != static_cast<std::streamsize>(bytes))
+            throw std::runtime_error("cannot read " + path);
+    }
 }
 
 inline void WriteFile(const std::string& path, const void* data, size_t bytes)
