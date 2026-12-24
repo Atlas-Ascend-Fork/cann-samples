@@ -119,10 +119,17 @@ void PrintUsage(const char* prog)
 
 bool ParseU32(const char* text, uint32_t& value)
 {
+    if (text == nullptr) {
+        return false;
+    }
     try {
+        const std::string input(text);
+        if (input.empty() || input.find_first_not_of("0123456789") != std::string::npos) {
+            return false;
+        }
         size_t pos = 0;
-        const unsigned long long parsed = std::stoull(text, &pos);
-        if (pos != std::string(text).size() || parsed > std::numeric_limits<uint32_t>::max()) {
+        const unsigned long long parsed = std::stoull(input, &pos);
+        if (pos != input.size() || parsed > std::numeric_limits<uint32_t>::max()) {
             return false;
         }
         value = static_cast<uint32_t>(parsed);

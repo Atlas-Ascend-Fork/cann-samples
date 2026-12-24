@@ -125,7 +125,7 @@ inline void WriteFile(const std::string& path, const void* data, size_t bytes)
 inline uint64_t ParseU64(const char* text, const char* name)
 {
     const std::string input = text == nullptr ? "" : text;
-    if (input.empty() || input.front() == '-')
+    if (input.empty() || input.find_first_not_of("0123456789") != std::string::npos)
         throw std::invalid_argument(std::string(name) + " must be a non-negative integer");
     size_t parsed = 0;
     unsigned long long value = 0;
@@ -157,8 +157,8 @@ inline float ParseFloat(const char* text, const char* name)
     } catch (const std::exception&) {
         throw std::invalid_argument(std::string(name) + " must be a floating-point number");
     }
-    if (parsed != input.size())
-        throw std::invalid_argument(std::string(name) + " must be a floating-point number");
+    if (parsed != input.size() || !std::isfinite(value))
+        throw std::invalid_argument(std::string(name) + " must be a finite floating-point number");
     return value;
 }
 

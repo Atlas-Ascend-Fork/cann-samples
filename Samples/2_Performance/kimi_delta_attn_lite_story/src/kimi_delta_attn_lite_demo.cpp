@@ -161,17 +161,27 @@ bool WriteBin(const std::string& path, const void* data, size_t bytes)
 
 bool ParseU32(const char* text, uint32_t& value)
 {
-    try {
-        size_t pos = 0;
-        const unsigned long long parsed = std::stoull(text, &pos);
-        if (pos != std::string(text).size() || parsed > std::numeric_limits<uint32_t>::max()) {
+    if (text == nullptr || *text == '\0') {
+        return false;
+    }
+    for (const char* cursor = text; *cursor != '\0'; ++cursor) {
+        if (*cursor < '0' || *cursor > '9') {
             return false;
         }
-        value = static_cast<uint32_t>(parsed);
-        return true;
+    }
+    const std::string input(text);
+    size_t pos = 0;
+    unsigned long long parsed = 0;
+    try {
+        parsed = std::stoull(input, &pos);
     } catch (...) {
         return false;
     }
+    if (pos != input.size() || parsed > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+    value = static_cast<uint32_t>(parsed);
+    return true;
 }
 
 void PrintUsage(const char* program)
