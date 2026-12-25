@@ -44,25 +44,36 @@ def _try_find_command(name):
     return shutil.which(name)
 
 
-def _parse_version(text, *, cmake=False):
+def _parse_version(text, *, cmake=False, python=False):
     pattern = r"\d+(?:\.\d+)+"
     if cmake:
         pattern += r"(?:-rc\d+)?"
+    elif python:
+        pattern += r"(?:(?:a|b|rc)\d+)?"
     match = re.search(pattern, text or "")
     return match.group() if match else None
 
 
+def _release_parts(version):
+    # Keep the preflight usable before packaging has been installed.
+    release, stage, number = re.fullmatch(
+        r"([\d.]+)(?:-?(a|b|rc)(\d+))?", version
+    ).groups()
+    return tuple(map(int, release.split("."))), (
+        {"a": 0, "b": 1, "rc": 2, None: 3}[stage],
+        int(number or 0),
+    )
+
+
 def _older_than(version, min_version):
-    release, _, rc = version.partition("-rc")
-    min_release, _, min_rc = min_version.partition("-rc")
-    parts = tuple(int(p) for p in release.split("."))
-    min_parts = tuple(int(p) for p in min_release.split("."))
+    parts, stage = _release_parts(version)
+    min_parts, min_stage = _release_parts(min_version)
     n = max(len(parts), len(min_parts))
     parts += (0,) * (n - len(parts))
     min_parts += (0,) * (n - len(min_parts))
     if parts != min_parts:
         return parts < min_parts
-    return bool(rc) and (not min_rc or int(rc) < int(min_rc))
+    return stage < min_stage
 
 
 def check_command(cmd_name, min_version=None, version_args=None):
@@ -99,9 +110,10 @@ def check_command(cmd_name, min_version=None, version_args=None):
 
 
 def _check_command_version(cmd_name, cmd_path, min_version, version_text):
-    is_cmake = Path(cmd_name).name == "cmake"
-    version = _parse_version(version_text, cmake=is_cmake)
-    min_ver = _parse_version(min_version, cmake=is_cmake)
+    tool = Path(cmd_name).name
+    is_python = tool in ("python", "python3")
+    version = _parse_version(version_text, cmake=tool == "cmake", python=is_python)
+    min_ver = _parse_version(min_version, cmake=tool == "cmake", python=is_python)
     if version is None:
         _logger.warning(
             f"  {WARN} `{cmd_name}` version could not be parsed from: "

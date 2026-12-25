@@ -6,10 +6,13 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 """Use real executable version-query fixtures with the complete checker."""
+
 import importlib.util
 import logging
 from pathlib import Path
+import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -25,14 +28,20 @@ def load_checker():
 
 def command_file(tmp_path, text, status, stream, name="version-query-tool"):
     path = tmp_path / name
-    path.write_text(f"#!{sys.executable}\nimport sys\nsys.{stream}.write({text!r})\nsys.exit({status})\n")
+    path.write_text(
+        f"#!{sys.executable}\nimport sys\nsys.{stream}.write({text!r})\nsys.exit({status})\n"
+    )
     path.chmod(0o755)
     return str(path)
 
 
-@pytest.mark.parametrize("text", ["error references tool 99.0", "error references tool 1.0"])
+@pytest.mark.parametrize(
+    "text", ["error references tool 99.0", "error references tool 1.0"]
+)
 @pytest.mark.parametrize("stream", ["stdout", "stderr"])
-def test_failed_queries_are_warnings_not_version_comparisons(tmp_path, capsys, monkeypatch, text, stream):
+def test_failed_queries_are_warnings_not_version_comparisons(
+    tmp_path, capsys, monkeypatch, text, stream
+):
     checker = load_checker()
     logger = logging.getLogger("sample_failed_query_test")
     logger.handlers = [logging.StreamHandler(sys.stdout)]
@@ -54,23 +63,48 @@ def test_successful_query_versions_keep_existing_comparison(tmp_path, text, expe
     assert checker.check_command(tool, min_version="3.10") is expected
 
 
-@pytest.mark.parametrize("version, minimum, accepted", [
-    ("3.16.0-rc1", "3.16.0", False),
-    ("3.16.0-rc1", "3.16", False),
-    ("3.16.0", "3.16.0", True),
-    ("3.16.0-1ubuntu1", "3.16.0", True),
-    ("3.16.0-rc1-1ubuntu1", "3.16.0", False),
-    ("3.17.0-rc1", "3.16.0", True),
-    ("3.15.9", "3.16.0", False),
-    ("3.16.0-rc2", "3.16.0-rc10", False),
-    ("3.16.0-rc10", "3.16.0-rc10", True),
-    ("3.16.0", "3.16.0-rc10", True),
-])
+@pytest.mark.parametrize(
+    "version, minimum, accepted",
+    [
+        ("3.16.0-rc1", "3.16.0", False),
+        ("3.16.0-rc1", "3.16", False),
+        ("3.16.0", "3.16.0", True),
+        ("3.16.0-1ubuntu1", "3.16.0", True),
+        ("3.16.0-rc1-1ubuntu1", "3.16.0", False),
+        ("3.17.0-rc1", "3.16.0", True),
+        ("3.15.9", "3.16.0", False),
+        ("3.16.0-rc2", "3.16.0-rc10", False),
+        ("3.16.0-rc10", "3.16.0-rc10", True),
+        ("3.16.0", "3.16.0-rc10", True),
+    ],
+)
 def test_cmake_minimum_version(tmp_path, monkeypatch, version, minimum, accepted):
     checker = load_checker()
     command_file(tmp_path, f"cmake version {version}\n", 0, "stdout", name="cmake")
     monkeypatch.setenv("PATH", str(tmp_path))
     assert checker.check_command("cmake", min_version=minimum) is accepted
+
+
+@pytest.mark.parametrize(
+    "version, accepted",
+    [
+        ("3.10.0a1", False),
+        ("3.10.0b2", False),
+        ("3.10.0rc1", False),
+        ("3.10.0", True),
+        ("3.11.0rc1", True),
+    ],
+)
+def test_python_minimum_version(version, accepted):
+    checker = load_checker()
+    result = subprocess.CompletedProcess(
+        ["python3", "--version"], 0, f"Python {version}", ""
+    )
+    with (
+        patch("shutil.which", return_value="python3"),
+        patch("subprocess.run", return_value=result),
+    ):
+        assert checker.check_command("python3", min_version="3.10.0") is accepted
 
 
 def test_failed_unparseable_query_keeps_warning_fallback(tmp_path):
