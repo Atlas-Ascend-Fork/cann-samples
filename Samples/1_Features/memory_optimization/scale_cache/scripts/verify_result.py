@@ -22,11 +22,20 @@ ERROR_TOL = 1e-3
 DATA_TYPE = np.uint16
 
 
+def read_output(path, expected_bytes):
+    # np.fromfile silently discards a trailing partial element.
+    actual_bytes = os.path.getsize(path)
+    if actual_bytes != expected_bytes:
+        raise ValueError(f"{path}: expected {expected_bytes} bytes, got {actual_bytes}")
+    return np.fromfile(path, dtype=DATA_TYPE)
+
+
 def verify_result(m, n):
     # The sample launcher and golden generator both write into the local
     # `output/` directory that sits next to the installed executable.
-    output = np.fromfile("./output/npu_out.bin", dtype=DATA_TYPE)
-    golden = np.fromfile("./output/cpu_output.bin", dtype=DATA_TYPE)
+    expected_bytes = m * n * np.dtype(DATA_TYPE).itemsize
+    output = read_output("./output/npu_out.bin", expected_bytes)
+    golden = read_output("./output/cpu_output.bin", expected_bytes)
 
     if output.size == 0 or golden.size == 0:
         raise ValueError("output or golden file is empty")
