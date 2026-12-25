@@ -47,6 +47,7 @@ def _check_requirements(tmp_path, requirement):
     [
         (f"numpy>={NUMPY_MAJOR + 1}", 1),
         (f"numpy>={NUMPY_MAJOR},<{NUMPY_MAJOR + 1}", 0),
+        (f"numpy>={NUMPY_MAJOR}\t# installed dependency", 0),
         (f"numpy=={version('numpy')}", 0),
         ("samples_nonexistent_package_8329>=1", 1),
         ('samples_nonexistent_package_8329>=1; python_version < "0"', 0),
