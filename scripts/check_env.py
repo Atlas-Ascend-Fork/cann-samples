@@ -87,7 +87,7 @@ def check_command(cmd_name, min_version=None, version_args=None):
     args = version_args or ["--version"]
     try:
         result = subprocess.run(
-            [cmd_path] + args, capture_output=True, text=True, timeout=5
+            [cmd_path] + args, capture_output=True, text=True, errors="replace", timeout=5
         )
         version_text = result.stdout + result.stderr
         if result.returncode != 0:

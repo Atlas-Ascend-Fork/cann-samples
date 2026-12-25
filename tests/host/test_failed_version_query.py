@@ -107,6 +107,12 @@ def test_python_minimum_version(version, accepted):
         assert checker.check_command("python3", min_version="3.10.0") is accepted
 
 
+def test_version_query_keeps_version_with_non_utf8_diagnostic():
+    checker = load_checker()
+    code = r"import sys; print('tool 1.0'); sys.stderr.buffer.write(b'\xff')"
+    assert not checker.check_command(sys.executable, min_version="3.10", version_args=["-c", code])
+
+
 def test_failed_unparseable_query_keeps_warning_fallback(tmp_path):
     checker = load_checker()
     tool = command_file(tmp_path, "query not available", 2, "stderr")
