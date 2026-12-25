@@ -33,6 +33,7 @@ def test_functional_wrapper_passes_requested_architecture(tmp_path, arch, expect
     )
     fake_python.chmod(0o755)
     env = os.environ.copy()
+    env["CDPATH"] = "."
     env["PATH"] = str(root / "bin") + os.pathsep + env["PATH"]
     if arch is None:
         env.pop("NPU_ARCH", None)

@@ -17,7 +17,7 @@ set -e  # 任何命令失败时立即退出脚本
 set -x  # 打印执行的命令，便于 CI 日志调试
 
 # 定位项目根目录（.ci 的上级目录）
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${PROJECT_ROOT}"
 
