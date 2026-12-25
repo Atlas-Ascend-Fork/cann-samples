@@ -11,6 +11,9 @@
 #ifndef SOFTMAX_REGBASE_SAMPLE_COMMON_H_
 #define SOFTMAX_REGBASE_SAMPLE_COMMON_H_
 
+#include <cerrno>
+#include <cstdlib>
+#include <limits>
 #include "../../common/host_compare.h"
 
 namespace SoftmaxRegbaseSample {
@@ -167,7 +170,19 @@ template <int kStep>
 inline int RunSample(void (*launchKernel)(uint32_t, aclrtStream, uint8_t*, uint8_t*), const std::string& sampleName)
 {
     const char* devEnv = std::getenv("SAMPLE_DEVICE_ID");
-    SampleRuntime runtime{devEnv ? std::atoi(devEnv) : 0};
+    int32_t deviceId = 0;
+    if (devEnv != nullptr) {
+        char* end = nullptr;
+        errno = 0;
+        const long parsed = std::strtol(devEnv, &end, 10);
+        if (*devEnv < '0' || *devEnv > '9' || *end != '\0' || errno == ERANGE ||
+            parsed > std::numeric_limits<int32_t>::max()) {
+            LOG_PRINT("Invalid SAMPLE_DEVICE_ID: expected a non-negative decimal int32.\n");
+            return 1;
+        }
+        deviceId = static_cast<int32_t>(parsed);
+    }
+    SampleRuntime runtime{deviceId};
     auto ret = InitAcl(runtime.deviceId, &runtime.stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
     ret = ExecuteSample(kStep, launchKernel, sampleName, runtime);

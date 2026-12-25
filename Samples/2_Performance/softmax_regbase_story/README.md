@@ -595,7 +595,7 @@ cmake --build build --target softmax_regbase_0_membase    # 或只编一个
 ```
 
 可执行文件在 `build/Samples/2_Performance/softmax_regbase_story/`，每个跑起来会自动生成数据、执行、比对。
-默认用逻辑设备 0，可用环境变量 `SAMPLE_DEVICE_ID` 换卡（如 `SAMPLE_DEVICE_ID=5 ./...`）：
+未设置 `SAMPLE_DEVICE_ID` 时默认使用逻辑设备 0。换卡时请指定仅含十进制数字的非负 int32 设备号（如 `SAMPLE_DEVICE_ID=5 ./...`）。空值、格式错误或超出范围时，样例会在初始化 ACL 前报错退出。设备是否可用由 ACL 检查。
 
 ```bash
 ./build/Samples/2_Performance/softmax_regbase_story/softmax_regbase_0_membase
