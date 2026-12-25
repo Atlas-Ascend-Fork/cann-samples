@@ -13,6 +13,7 @@
 import csv
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -119,12 +120,16 @@ def parse_metric_value(
 ) -> float:
     if raw_value is None:
         raise ValueError(f"{column_name} column was not found in {csv_path}")
-    normalized_value = raw_value.strip().replace(",", "")
+    normalized_value = raw_value.strip()
     is_percentage = column_name == "aic_icache_miss_rate" and normalized_value.endswith(
         "%"
     )
     if column_name == "aic_icache_miss_rate":
         normalized_value = normalized_value.rstrip("%")
+    if "," in normalized_value:
+        if not re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?(?:[Ee][+-]?\d+)?", normalized_value):
+            raise ValueError(f"Invalid digit grouping for {column_name} in {csv_path}: {raw_value!r}")
+        normalized_value = normalized_value.replace(",", "")
     if not normalized_value:
         raise ValueError(f"{column_name} is empty in {csv_path}")
     try:

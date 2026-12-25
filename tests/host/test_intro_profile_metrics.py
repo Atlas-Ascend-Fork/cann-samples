@@ -189,3 +189,10 @@ def test_successful_candidates_keep_timing_order(profiler, capsys):
     assert "[Profile Breakdown]" in output
     assert "Candidate failures" not in output
     assert "failed" not in output
+
+
+@pytest.mark.parametrize("duration", ["1,2", "1,,234", "1.2,3"])
+def test_invalid_digit_grouping_does_not_change_duration(profiler, tmp_path, duration):
+    path = write_csv(tmp_path, {"Task Duration(us)": duration})
+    with pytest.raises(ValueError, match="Task Duration"):
+        profiler.parse_profile_metrics_from_csv(path)
