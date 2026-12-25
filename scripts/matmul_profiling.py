@@ -175,6 +175,9 @@ def metric_values_from_row(
     parse_value: Callable[[Optional[str], str, Path], float],
 ) -> dict[str, float]:
     """Map each recommender's schema to its displayed units."""
+    # DictReader stores surplus fields under None and fills missing fields with None.
+    if None in profile_row or None in profile_row.values():
+        raise ValueError(f"CSV field count does not match the header in {csv_path}")
     metric_values = {
         field_name: parse_value(profile_row.get(column_name), column_name, csv_path)
         for field_name, _display_name, column_name in metric_specs

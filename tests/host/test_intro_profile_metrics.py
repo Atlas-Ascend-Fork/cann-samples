@@ -84,6 +84,27 @@ def test_valid_metrics_preserve_existing_values(profiler, tmp_path, encoding):
     assert path.read_bytes() == before
 
 
+@pytest.mark.parametrize("prefix", [(), (3, 0)])
+def test_shifted_profile_metrics_are_rejected(profiler, tmp_path, prefix):
+    path = tmp_path / "op_summary_shifted.csv"
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("Stream ID", *COLUMNS, "Note"))
+        writer.writerow((*prefix, 12.5, 1, 2, 3, 4, 5, 0.01, 7))
+    with pytest.raises(ValueError, match="field count") as error:
+        profiler.parse_profile_metrics_from_csv(path)
+    assert str(path) in str(error.value)
+
+
+def test_profile_with_extra_columns_and_empty_note(profiler, tmp_path):
+    path = tmp_path / "op_summary_extra.csv"
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("Stream ID", *COLUMNS, "Note"))
+        writer.writerow((3, "1,234.5", 1, 2, 3, 4, 5, 0.01, ""))
+    assert profiler.parse_profile_metrics_from_csv(path).kernel_time_us == 1234.5
+
+
 @pytest.mark.parametrize("column", COLUMNS)
 @pytest.mark.parametrize("value", ["NaN", "inf", "-inf", "1e309", "-0.01"])
 def test_invalid_metric_is_rejected(profiler, tmp_path, column, value):
