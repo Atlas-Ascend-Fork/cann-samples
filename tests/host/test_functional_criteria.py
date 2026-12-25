@@ -239,3 +239,30 @@ def test_duplicate_criteria_key_is_not_silently_overwritten(tmp_path):
     assert result.returncode == 2
     assert "duplicate manifest key 'exit_code'" in result.stderr
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("setup", ["", {}, None])
+def test_invalid_setup_stops_before_steps(tmp_path, setup):
+    manifest = tmp_path / "manifest.yaml"
+    marker = tmp_path / "step_ran"
+    step = {
+        "name": "run",
+        "cwd": ".",
+        "cmd": [
+            sys.executable,
+            "-c",
+            "import pathlib, sys; pathlib.Path(sys.argv[1]).touch()",
+            str(marker),
+        ],
+    }
+    sample = {
+        "id": "bad_setup",
+        "setup": setup,
+        "steps": [step],
+        "pass_criteria": {"exit_code": 0},
+    }
+    manifest.write_text(yaml.safe_dump({"samples": [sample]}), encoding="utf-8")
+    result = run_manifest(manifest)
+    assert result.returncode == 1
+    assert "setup must be a list" in result.stdout
+    assert not marker.exists()

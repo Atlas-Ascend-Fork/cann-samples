@@ -277,6 +277,14 @@ def run_sample(sample: dict[str, Any], artifact_root: Path | None) -> dict[str, 
             "errors": ["steps must be a non-empty list"],
             "results": [],
         }
+    setup = sample.get("setup", [])
+    if not isinstance(setup, list):
+        return {
+            "id": sample_id,
+            "status": "failed",
+            "errors": ["setup must be a list"],
+            "results": [],
+        }
     criteria_errors = validate_pass_criteria(sample.get("pass_criteria", {}))
     if criteria_errors:
         return {
@@ -291,7 +299,7 @@ def run_sample(sample: dict[str, Any], artifact_root: Path | None) -> dict[str, 
 
     results: list[CommandResult] = []
     try:
-        for phase, entries in (("setup", sample.get("setup", [])), ("step", steps)):
+        for phase, entries in (("setup", setup), ("step", steps)):
             names = Counter(entry["name"] for entry in entries)
             for index, entry in enumerate(entries, start=1):
                 sequence = index if names[entry["name"]] > 1 else None
