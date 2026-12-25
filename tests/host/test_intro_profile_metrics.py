@@ -61,6 +61,21 @@ def test_non_utf8_command_logs_preserve_the_failed_step(
     assert r"phase \xff failed" in str(error.value)
 
 
+def test_directory_does_not_shadow_discovered_executable(profiler, tmp_path):
+    (tmp_path / "matmul").mkdir()
+    executable = tmp_path / "matmul.exe"
+    executable.touch()
+
+    (candidate,) = profiler.discover_candidates(tmp_path)
+    assert profiler.resolve_executable(tmp_path, candidate.executable_name) == executable
+
+
+def test_directory_with_exe_suffix_is_not_an_executable(profiler, tmp_path):
+    (tmp_path / "matmul.exe").mkdir()
+    with pytest.raises(FileNotFoundError, match="Executable not found: matmul"):
+        profiler.resolve_executable(tmp_path, "matmul")
+
+
 def write_csv(tmp_path, overrides=None, encoding="utf-8"):
     row = dict.fromkeys(COLUMNS, "1.25")
     row["aic_icache_miss_rate"] = "0.125"

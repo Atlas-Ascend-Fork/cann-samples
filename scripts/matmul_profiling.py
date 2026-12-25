@@ -639,11 +639,11 @@ def resolve_executable(script_dir: Path, executable_name: str) -> Path:
     # Support both Windows (`.exe`) and POSIX executable layouts so the same
     # recommendation script works in different sample environments.
     direct_path = script_dir / executable_name
-    if direct_path.exists():
+    if direct_path.is_file():
         return direct_path
 
     windows_path = script_dir / f"{executable_name}.exe"
-    if windows_path.exists():
+    if windows_path.is_file():
         return windows_path
 
     raise FileNotFoundError(f"Executable not found: {executable_name}")
