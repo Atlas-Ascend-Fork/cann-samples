@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <acl/acl.h>
 #include <climits>
+#include <cctype>
 #include <cerrno>
 #include <csignal>
 #include <cstdint>
@@ -225,17 +226,66 @@ inline std::string GetOutputFilePath(const std::string &tensorName, int rankId)
 
 using MoeRankWorkerFunc = int (*)(int rankNum, int rankId, int bs, uint64_t shmemSpaceSize);
 
-inline int MoeDemoForkMain(int argc, char *argv[], MoeRankWorkerFunc worker, uint64_t defaultShmemBytes)
+constexpr int MOE_CLI_DECIMAL_BASE = 10;
+
+inline bool ParsePositiveIntArg(const char *str, int &out)
+{
+    if (str == nullptr || str[0] == '\0' || !std::isdigit(static_cast<unsigned char>(str[0]))) {
+        return false;
+    }
+    errno = 0;
+    char *end = nullptr;
+    const long val = std::strtol(str, &end, MOE_CLI_DECIMAL_BASE);
+    if (errno != 0 || end == str || *end != '\0' || val <= 0 || val > INT_MAX) {
+        return false;
+    }
+    out = static_cast<int>(val);
+    return true;
+}
+
+inline bool ParsePositiveUint64Arg(const char *str, uint64_t &out)
+{
+    if (str == nullptr || str[0] == '\0' || !std::isdigit(static_cast<unsigned char>(str[0]))) {
+        return false;
+    }
+    errno = 0;
+    char *end = nullptr;
+    const unsigned long long val = std::strtoull(str, &end, MOE_CLI_DECIMAL_BASE);
+    if (errno != 0 || end == str || *end != '\0' || val == 0) {
+        return false;
+    }
+    out = static_cast<uint64_t>(val);
+    return true;
+}
+
+inline bool ParseMoeDemoArgs(int argc, char *argv[], int &rankNum, int &bs, uint64_t &shmemSpaceSize)
 {
     if (argc < 3) {
         std::cerr << "Usage: " << argv[0] << " <rankNum> <bs> [shmemSizeInBytes]" << std::endl;
-        return -1;
+        return false;
     }
-    const int rankNum = std::atoi(argv[1]);
-    const int bs = std::atoi(argv[2]);
+    if (!ParsePositiveIntArg(argv[1], rankNum)) {
+        std::cerr << "Invalid rankNum: " << argv[1] << " (expected positive integer)" << std::endl;
+        return false;
+    }
+    if (!ParsePositiveIntArg(argv[2], bs)) {
+        std::cerr << "Invalid bs: " << argv[2] << " (expected positive integer)" << std::endl;
+        return false;
+    }
+    if (argc >= 4 && !ParsePositiveUint64Arg(argv[3], shmemSpaceSize)) {
+        std::cerr << "Invalid shmemSizeInBytes: " << argv[3] << " (expected positive uint64)" << std::endl;
+        return false;
+    }
+    return true;
+}
+
+inline int MoeDemoForkMain(int argc, char *argv[], MoeRankWorkerFunc worker, uint64_t defaultShmemBytes)
+{
+    int rankNum = 0;
+    int bs = 0;
     uint64_t shmemSpaceSize = defaultShmemBytes;
-    if (argc >= 4) {
-        shmemSpaceSize = std::stoull(argv[3]);
+    if (!ParseMoeDemoArgs(argc, argv, rankNum, bs, shmemSpaceSize)) {
+        return -1;
     }
 
     INFO_LOG("Master (PID=%d) will fork %d processes", getpid(), rankNum);
